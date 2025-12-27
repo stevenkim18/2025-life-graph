@@ -61,7 +61,9 @@ export default function CreatePage() {
     }, []);
 
     const handleSave = () => {
-        alert("저장되었습니다! 🎉");
+        // Save events to sessionStorage for result page
+        sessionStorage.setItem('lifeGraphEvents', JSON.stringify(events));
+        router.push('/result');
     };
 
     return (
@@ -125,7 +127,7 @@ export default function CreatePage() {
             <div className="absolute bottom-0 left-0 w-full p-4 bg-gradient-to-t from-background via-background to-transparent z-20 pointer-events-none flex justify-center pb-8 pt-12">
                 <div className="pointer-events-auto w-full max-w-sm">
                     <DoodleButton onClick={handleSave}>
-                        저장하기 💾
+                        저장하기
                     </DoodleButton>
                 </div>
             </div>

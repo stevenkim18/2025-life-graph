@@ -20,11 +20,17 @@ const LINE_DURATION = 300;
 const LABEL_DELAY = 150;
 
 interface LifeGraphProps {
-    events?: LifeEvent[];  // If provided, use these instead of default points (no animation)
+    events?: LifeEvent[];  // If provided, use these instead of default points
+    showLabels?: boolean;  // Show event labels (default: true for demo, false for edit mode)
+    animated?: boolean;    // Enable animation (default: true for demo, false for edit mode)
 }
 
-const LifeGraph: React.FC<LifeGraphProps> = ({ events }) => {
+const LifeGraph: React.FC<LifeGraphProps> = ({ events, showLabels, animated }) => {
     const isEditMode = !!events;
+
+    // Determine defaults based on mode
+    const shouldShowLabels = showLabels ?? !isEditMode;
+    const shouldAnimate = animated ?? !isEditMode;
 
     // Animation states - only used in demo mode
     const [visiblePoints, setVisiblePoints] = useState<number[]>([]);
@@ -40,7 +46,7 @@ const LifeGraph: React.FC<LifeGraphProps> = ({ events }) => {
             new Date(a.date).getTime() - new Date(b.date).getTime()
         );
 
-        const WIDTH = 260; // Graph width (0 to 260)
+        const WIDTH = 270; // Graph width (0 to 260)
         const HEIGHT = 200;
         const PADDING_Y = 20;
 
@@ -67,9 +73,9 @@ const LifeGraph: React.FC<LifeGraphProps> = ({ events }) => {
     // Use default points for demo, or computed points for edit mode
     const POINTS = isEditMode ? editModePoints : DEFAULT_POINTS;
 
-    // Animation effect - only runs in demo mode
+    // Animation effect - runs when shouldAnimate is true
     useEffect(() => {
-        if (isEditMode) return; // Skip animation in edit mode
+        if (!shouldAnimate) return; // Skip animation
 
         const timeouts: NodeJS.Timeout[] = [];
 
@@ -109,7 +115,7 @@ const LifeGraph: React.FC<LifeGraphProps> = ({ events }) => {
         });
 
         return () => timeouts.forEach(t => clearTimeout(t));
-    }, [isEditMode]);
+    }, [shouldAnimate, POINTS]);
 
     // Generate curved path between two points
     const getPathBetweenPoints = (p1: typeof POINTS[0], p2: typeof POINTS[0]) => {
@@ -117,11 +123,11 @@ const LifeGraph: React.FC<LifeGraphProps> = ({ events }) => {
         return `M${p1.x},${p1.y} C${midX},${p1.y} ${midX},${p2.y} ${p2.x},${p2.y}`;
     };
 
-    // In edit mode, all elements are immediately visible
-    const isPointVisible = (index: number) => isEditMode || visiblePoints.includes(index);
-    const isLineVisible = (index: number) => isEditMode || drawingLines.includes(index) || completedLines.includes(index);
-    const isLineComplete = (index: number) => isEditMode || completedLines.includes(index);
-    const isLabelVisible = (index: number) => isEditMode || visibleLabels.includes(index);
+    // Visibility logic based on animation state
+    const isPointVisible = (index: number) => !shouldAnimate || visiblePoints.includes(index);
+    const isLineVisible = (index: number) => !shouldAnimate || drawingLines.includes(index) || completedLines.includes(index);
+    const isLineComplete = (index: number) => !shouldAnimate || completedLines.includes(index);
+    const isLabelVisible = (index: number) => !shouldAnimate || visibleLabels.includes(index);
 
     if (POINTS.length === 0) {
         return (
@@ -234,8 +240,8 @@ const LifeGraph: React.FC<LifeGraphProps> = ({ events }) => {
                         </g>
                     ))}
 
-                    {/* Labels - only show in demo mode or if few events in edit mode */}
-                    {!isEditMode && POINTS.map((point, index) => {
+                    {/* Labels - show when shouldShowLabels is true */}
+                    {shouldShowLabels && POINTS.map((point, index) => {
                         if (!point.label) return null;
 
                         const position = point.labelPosition;
