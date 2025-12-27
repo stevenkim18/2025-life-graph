@@ -1,9 +1,10 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useState, useMemo } from "react";
+import { LifeEvent } from "@/types";
 
-// Point data with positions and optional labels
-const POINTS = [
+// Default point data for onboarding demo (with positions and labels)
+const DEFAULT_POINTS = [
     { x: 0, y: 100, color: "#FFAB91", label: "시작! 🌱", labelPosition: "right" },
     { x: 60, y: 40, color: "#FFAB91", label: "취업 성공", labelPosition: "top" },
     { x: 110, y: 160, color: "#AED581", label: "슬럼프", labelPosition: "bottom" },
@@ -12,48 +13,85 @@ const POINTS = [
     { x: 260, y: 70, color: "#FFAB91", label: "안정기", labelPosition: "right" },
 ];
 
-// Animation timing (ms)
-const POINT_DELAY = 400;      // Delay between each point appearing
-const LINE_DELAY = 200;       // Delay before line starts drawing after point
-const LINE_DURATION = 300;    // Duration for each line segment to draw
-const LABEL_DELAY = 150;      // Delay before label appears after line
+// Animation timing (ms) - only used in demo mode
+const POINT_DELAY = 400;
+const LINE_DELAY = 200;
+const LINE_DURATION = 300;
+const LABEL_DELAY = 150;
 
-const LifeGraph: React.FC = () => {
-    // Which points are visible (index)
+interface LifeGraphProps {
+    events?: LifeEvent[];  // If provided, use these instead of default points (no animation)
+}
+
+const LifeGraph: React.FC<LifeGraphProps> = ({ events }) => {
+    const isEditMode = !!events;
+
+    // Animation states - only used in demo mode
     const [visiblePoints, setVisiblePoints] = useState<number[]>([]);
-    // Which line segments are being drawn (from point index)
     const [drawingLines, setDrawingLines] = useState<number[]>([]);
-    // Which line segments are complete
     const [completedLines, setCompletedLines] = useState<number[]>([]);
-    // Which labels are visible
     const [visibleLabels, setVisibleLabels] = useState<number[]>([]);
 
-    useEffect(() => {
-        let timeouts: NodeJS.Timeout[] = [];
+    // Convert events to points for edit mode
+    const editModePoints = useMemo(() => {
+        if (!events || events.length === 0) return [];
 
-        POINTS.forEach((point, index) => {
-            // Calculate cumulative delay for each point
+        const sortedEvents = [...events].sort((a, b) =>
+            new Date(a.date).getTime() - new Date(b.date).getTime()
+        );
+
+        const WIDTH = 260; // Graph width (0 to 260)
+        const HEIGHT = 200;
+        const PADDING_Y = 20;
+
+        return sortedEvents.map((event, index) => {
+            // X: Evenly distributed
+            const x = sortedEvents.length === 1
+                ? WIDTH / 2
+                : (index / (sortedEvents.length - 1)) * WIDTH;
+
+            // Y: Map -10..10 to bottom..top
+            const normalizedScore = (event.score + 10) / 20;
+            const availableHeight = HEIGHT - (PADDING_Y * 2);
+            const y = HEIGHT - PADDING_Y - (normalizedScore * availableHeight);
+
+            // Color based on score
+            let color = "#FFAB91";
+            if (event.score <= -4) color = "#AED581";
+            else if (event.score >= 7) color = "#FFCC80";
+
+            return { x, y, color, label: event.title, labelPosition: "top" as const };
+        });
+    }, [events]);
+
+    // Use default points for demo, or computed points for edit mode
+    const POINTS = isEditMode ? editModePoints : DEFAULT_POINTS;
+
+    // Animation effect - only runs in demo mode
+    useEffect(() => {
+        if (isEditMode) return; // Skip animation in edit mode
+
+        const timeouts: NodeJS.Timeout[] = [];
+
+        DEFAULT_POINTS.forEach((point, index) => {
             const pointAppearTime = index * POINT_DELAY;
             const lineStartTime = pointAppearTime + LINE_DELAY;
             const lineEndTime = lineStartTime + LINE_DURATION;
             const labelAppearTime = lineEndTime + LABEL_DELAY;
 
-            // Show point
             timeouts.push(
                 setTimeout(() => {
                     setVisiblePoints(prev => [...prev, index]);
                 }, pointAppearTime)
             );
 
-            // Start drawing line to next point (if not last point)
-            if (index < POINTS.length - 1) {
+            if (index < DEFAULT_POINTS.length - 1) {
                 timeouts.push(
                     setTimeout(() => {
                         setDrawingLines(prev => [...prev, index]);
                     }, lineStartTime)
                 );
 
-                // Complete line drawing
                 timeouts.push(
                     setTimeout(() => {
                         setCompletedLines(prev => [...prev, index]);
@@ -61,7 +99,6 @@ const LifeGraph: React.FC = () => {
                 );
             }
 
-            // Show label (if exists)
             if (point.label) {
                 timeouts.push(
                     setTimeout(() => {
@@ -72,13 +109,27 @@ const LifeGraph: React.FC = () => {
         });
 
         return () => timeouts.forEach(t => clearTimeout(t));
-    }, []);
+    }, [isEditMode]);
 
     // Generate curved path between two points
     const getPathBetweenPoints = (p1: typeof POINTS[0], p2: typeof POINTS[0]) => {
         const midX = (p1.x + p2.x) / 2;
         return `M${p1.x},${p1.y} C${midX},${p1.y} ${midX},${p2.y} ${p2.x},${p2.y}`;
     };
+
+    // In edit mode, all elements are immediately visible
+    const isPointVisible = (index: number) => isEditMode || visiblePoints.includes(index);
+    const isLineVisible = (index: number) => isEditMode || drawingLines.includes(index) || completedLines.includes(index);
+    const isLineComplete = (index: number) => isEditMode || completedLines.includes(index);
+    const isLabelVisible = (index: number) => isEditMode || visibleLabels.includes(index);
+
+    if (POINTS.length === 0) {
+        return (
+            <div className="relative w-full aspect-4/3 max-h-[320px] p-4 z-10 flex items-center justify-center">
+                <span className="text-ink-light font-hand text-lg">이벤트를 추가해주세요</span>
+            </div>
+        );
+    }
 
     return (
         <div className="relative w-full aspect-4/3 max-h-[320px] p-4 z-10">
@@ -131,18 +182,15 @@ const LifeGraph: React.FC = () => {
                         </linearGradient>
                     </defs>
 
-                    {/* Line Segments - drawn progressively */}
+                    {/* Line Segments */}
                     {POINTS.slice(0, -1).map((point, index) => {
                         const nextPoint = POINTS[index + 1];
                         const pathD = getPathBetweenPoints(point, nextPoint);
-                        const isDrawing = drawingLines.includes(index);
-                        const isComplete = completedLines.includes(index);
 
-                        // Calculate approximate path length for this segment
                         const segmentLength = Math.sqrt(
                             Math.pow(nextPoint.x - point.x, 2) +
                             Math.pow(nextPoint.y - point.y, 2)
-                        ) * 1.5; // Multiply for curve
+                        ) * 1.5;
 
                         return (
                             <path
@@ -155,24 +203,24 @@ const LifeGraph: React.FC = () => {
                                 strokeLinejoin="round"
                                 style={{
                                     filter: 'url(#roughness)',
-                                    strokeDasharray: segmentLength,
-                                    strokeDashoffset: isComplete ? 0 : (isDrawing ? 0 : segmentLength),
-                                    transition: isDrawing || isComplete ? `stroke-dashoffset ${LINE_DURATION}ms ease-out` : 'none',
-                                    opacity: isDrawing || isComplete ? 1 : 0
+                                    strokeDasharray: isEditMode ? 'none' : segmentLength,
+                                    strokeDashoffset: isLineComplete(index) ? 0 : segmentLength,
+                                    transition: !isEditMode && isLineVisible(index) ? `stroke-dashoffset ${LINE_DURATION}ms ease-out` : 'none',
+                                    opacity: isLineVisible(index) ? 1 : 0
                                 }}
                             />
                         );
                     })}
 
-                    {/* Points - appear first */}
+                    {/* Points */}
                     {POINTS.map((point, index) => (
                         <g
                             key={`point-${index}`}
                             style={{
-                                opacity: visiblePoints.includes(index) ? 1 : 0,
-                                transform: visiblePoints.includes(index) ? 'scale(1)' : 'scale(0)',
+                                opacity: isPointVisible(index) ? 1 : 0,
+                                transform: isPointVisible(index) ? 'scale(1)' : 'scale(0)',
                                 transformOrigin: `${point.x}px ${point.y}px`,
-                                transition: 'opacity 0.3s ease-out, transform 0.3s ease-out'
+                                transition: isEditMode ? 'all 0.2s ease' : 'opacity 0.3s ease-out, transform 0.3s ease-out'
                             }}
                         >
                             <circle
@@ -186,13 +234,12 @@ const LifeGraph: React.FC = () => {
                         </g>
                     ))}
 
-                    {/* Labels - appear after lines */}
-                    {POINTS.map((point, index) => {
+                    {/* Labels - only show in demo mode or if few events in edit mode */}
+                    {!isEditMode && POINTS.map((point, index) => {
                         if (!point.label) return null;
 
                         const position = point.labelPosition;
 
-                        // Calculate offsets based on position
                         let xOffset = 0;
                         let yOffset = 0;
                         let textAnchor: "start" | "middle" | "end" = "middle";
@@ -224,8 +271,8 @@ const LifeGraph: React.FC = () => {
                                 key={`label-${index}`}
                                 transform={`translate(${point.x + xOffset}, ${point.y + yOffset})`}
                                 style={{
-                                    opacity: visibleLabels.includes(index) ? 1 : 0,
-                                    transform: `translate(${point.x + xOffset}px, ${point.y + yOffset}px) translate(${visibleLabels.includes(index) ? '0, 0' : `${animationOffset.x}, ${animationOffset.y}`})`,
+                                    opacity: isLabelVisible(index) ? 1 : 0,
+                                    transform: `translate(${point.x + xOffset}px, ${point.y + yOffset}px) translate(${isLabelVisible(index) ? '0, 0' : `${animationOffset.x}, ${animationOffset.y}`})`,
                                     transition: 'opacity 0.4s ease-out, transform 0.4s ease-out'
                                 }}
                             >

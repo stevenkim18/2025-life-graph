@@ -1,9 +1,11 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import LifeGraph from "@/components/LifeGraph";
 import DoodleButton from "@/components/DoodleButton";
 
 export default function Home() {
+  const router = useRouter();
   return (
     <div className="min-h-screen flex flex-col items-center justify-center py-8 px-6 overflow-hidden relative w-full max-w-[430px] mx-auto">
       {/* Background Decorative Elements */}
@@ -71,7 +73,7 @@ export default function Home() {
 
       {/* Footer / Action Section */}
       <div className="w-full mt-8 z-20 mb-2 px-2">
-        <DoodleButton onClick={() => alert("그래프 그리기 기능은 준비중입니다!")}>
+        <DoodleButton onClick={() => router.push("/create")}>
           내 그래프 그리기
         </DoodleButton>
 
